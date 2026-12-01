@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "network": "studio_devnet",
+  "measuredAt": "2026-12-01T18:16:49Z",
+  "chainId": 61997,
+  "deploy": {
+    "leaderTimeunitsAllocation": "150",
+    "validatorTimeunitsAllocation": "300",
+    "executionBudgetPerRound": "118393125000000",
+    "totalMessageFees": "0",
+    "rotationsPerRound": "3"
+  },
+  "methods": {
+    "adjudicate": {
+      "leaderTimeunitsAllocation": "150",
+      "validatorTimeunitsAllocation": "300",
+      "executionBudgetPerRound": "123543750000000",
+      "totalMessageFees": "0",
+      "rotationsPerRound": "3"
+    },
+    "file_appeal": {
+      "leaderTimeunitsAllocation": "150",
+      "validatorTimeunitsAllocation": "300",
+      "executionBudgetPerRound": "117951750000000",
+      "totalMessageFees": "0",
+      "rotationsPerRound": "3"
+    },
+    "open_round": {
+      "leaderTimeunitsAllocation": "150",
+      "validatorTimeunitsAllocation": "300",
+      "executionBudgetPerRound": "117955875000000",
+      "totalMessageFees": "0",
+      "rotationsPerRound": "3"
+    },
+    "seal_round": {
+      "leaderTimeunitsAllocation": "150",
+      "validatorTimeunitsAllocation": "300",
+      "executionBudgetPerRound": "117943875000000",
+      "totalMessageFees": "0",
+      "rotationsPerRound": "3"
+    },
+    "withdraw_unjudged": {
+      "leaderTimeunitsAllocation": "150",
+      "validatorTimeunitsAllocation": "300",
+      "executionBudgetPerRound": "189457500000000",
+      "totalMessageFees": "37500000000000",
+      "rotationsPerRound": "3"
+    }
+  }
+}
