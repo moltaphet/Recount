@@ -15,13 +15,19 @@ Every transaction waits for FINALIZED so fee accounting and refunds are settled.
 
 import json
 import os
+import pathlib
+import sys
 import time
 
 import pytest
 from gltest import get_contract_factory
 from gltest.assertions import tx_execution_succeeded
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
+from payout_fees import transfer_options  # noqa: E402
+
 GEN = 10**18
+PAYS = ("withdraw_unjudged", "claim", "close_round")   # send GEN: need an external-message budget
 FEE_KEYS = ("distribution", "messageAllocations", "feeValue")
 WINDOW = 1800  # seconds: FINALIZED waits plus up to three adjudicate retries must fit before the window closes
 
@@ -78,13 +84,15 @@ def test_fee_profile_all_writes(gl_client, accounts):
         # Studio's simulator fails on nondet writes with -32603 Internal error at times (studio-dev,
         # 2026-11-26: every adjudicate simulation failed). The profile is measured from the receipts,
         # so the quote only has to be large enough: fall back to the network's generic preset.
+        options = transfer_options(gl_client, who.address) if method in PAYS else None
         try:
             return gl_client.estimate_transaction_fees_for_write(
-                address=contract.address, function_name=method, account=who, args=args, value=value)
+                address=contract.address, function_name=method, account=who, args=args, value=value,
+                options=options)
         except Exception as e:
             if "Internal error" not in str(e):
                 raise
-            return gl_client.estimate_transaction_fees()
+            return gl_client.estimate_transaction_fees(options)
 
     def send(who, method, args, value=0):
         # A [TRANSIENT] failure (e.g. an explorer answering 429 to validators) changes nothing

@@ -6,7 +6,7 @@
 //   ACCEPTED/FINALIZED and execution FINISHED_WITH_RETURN;
 // - time comes from the contract's get_time() view, never the local clock.
 
-import { createAccount, createClient, generatePrivateKey, isSuccessful } from "genlayer-js";
+import { createAccount, createClient, encodeExternalMessageFeeParams, generatePrivateKey, isSuccessful } from "genlayer-js";
 import { studioDevnet, studionet } from "genlayer-js/chains";
 
 export const CONTRACT = import.meta.env.VITE_RECOUNT_ADDRESS as `0x${string}`;
@@ -188,6 +188,28 @@ export interface WriteResult {
   error?: string;
 }
 
+// These methods send GEN with Account.emit_transfer: an external message paid from the
+// transaction's message budget. Without an allocation the VM stops with `fee below_minimum`.
+// All three pay the caller. Unused budget is refunded.
+const PAYS_CALLER = new Set(["withdraw_unjudged", "claim", "close_round"]);
+const TRANSFER_GAS = 100_000n;
+
+async function transferOptions(client: Client, recipient: `0x${string}`) {
+  const { policy } = await client.estimateTransactionFees();
+  const maxGasPrice = (BigInt(policy.receiptGasPrice) * 12n) / 10n; // 20% over the live price
+  const budget = TRANSFER_GAS * maxGasPrice;
+  return {
+    totalMessageFees: budget,
+    messageAllocations: [{
+      messageType: 0, // External
+      onAcceptance: false,
+      recipient,
+      budget,
+      feeParams: encodeExternalMessageFeeParams({ gasLimit: TRANSFER_GAS, maxGasPrice }),
+    }],
+  };
+}
+
 export async function write(
   wallet: Wallet,
   functionName: string,
@@ -196,6 +218,7 @@ export async function write(
   onStage: (s: Stage) => void,
 ): Promise<WriteResult> {
   onStage("estimating");
+  const options = PAYS_CALLER.has(functionName) ? await transferOptions(wallet.client, wallet.address) : {};
   let estimate;
   try {
     // Best quote: Studio simulates this exact call and sizes the deposit for it.
@@ -204,6 +227,7 @@ export async function write(
       functionName,
       args: args as never,
       value,
+      ...(options as object),
     });
   } catch (err) {
     // Studio's simulator sometimes fails on nondeterministic writes with a server error
@@ -211,7 +235,7 @@ export async function write(
     // generic preset, as the CLI does: it is a larger deposit and the unused part is refunded.
     // Contract errors ([EXPECTED] ...) are not server errors and still stop the write.
     if (!/internal error|-32603/i.test(String(err))) throw err;
-    estimate = await wallet.client.estimateTransactionFees();
+    estimate = await wallet.client.estimateTransactionFees(options as never);
   }
   onStage("signing");
   const hash = (await wallet.client.writeContract({

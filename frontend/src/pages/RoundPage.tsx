@@ -4,6 +4,7 @@ import { approvedLeaves, getAppeal, getAppealOf, getBalance, getRound, getTime, 
 import { amountText, date, phaseOf, short, until } from "../lib/format";
 import type { ScenePhase } from "../scene/AirdropScene";
 import CasePanel from "../components/CasePanel";
+import ClosePanel from "../components/ClosePanel";
 import SealPanel from "../components/SealPanel";
 import { href } from "../lib/route";
 
@@ -165,6 +166,7 @@ export default function RoundPage({ id, wallet, onWallet }: Props) {
             </section>
 
             <SealPanel round={round} now={now} wallet={wallet} leaves={leaves} onChanged={refresh} />
+            <ClosePanel round={round} now={now} wallet={wallet} onChanged={refresh} />
           </div>
 
           <CasePanel

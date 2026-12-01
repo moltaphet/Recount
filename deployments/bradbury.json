@@ -1,0 +1,74 @@
+{
+  "network": "testnet-bradbury",
+  "chain_id": 4221,
+  "txs": [
+    {
+      "label": "deploy",
+      "hash": "0xacaa6240af981f546e554a01528d03a13a479173354c11f203cf061c63536919",
+      "status": "None",
+      "result": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "ok": true,
+      "recipient": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+    },
+    {
+      "label": "open_round",
+      "hash": "0xed5f5da872665ebe615fbcb4737e45805bc8b825fb34cc16b959b4ebb95015b0",
+      "status": "None",
+      "result": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "ok": true,
+      "recipient": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+    },
+    {
+      "label": "open_round",
+      "hash": "0xce4cd0434be2f1d7e101f5fa76a471a26191fd79952713d36aa999827595ab52",
+      "status": "None",
+      "result": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "ok": true,
+      "recipient": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+    },
+    {
+      "label": "file_appeal",
+      "hash": "0xdb4ea05c702d208faa1ccae356c833f6be83b103068da84c02d742b3c097e17c",
+      "status": "None",
+      "result": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "ok": true,
+      "recipient": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+    },
+    {
+      "label": "adjudicate",
+      "hash": "0x41fd4371fc4795fc4cb561895df134ea38126cf55aaa25d0df44543755d9a2d1",
+      "status": "None",
+      "result": "MAJORITY_AGREE",
+      "execution": "FINISHED_WITH_RETURN",
+      "ok": true,
+      "recipient": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+    }
+  ],
+  "evm": [
+    {
+      "label": "deploy",
+      "hash": "0x6d76944bb260be28bf647f901742a482ff9eb8298fd06a51fcbecc5751fcb0ce"
+    },
+    {
+      "label": "open registry",
+      "hash": "0x43d551a494b9923e35d0261bcd08fd351b1bbc24da67b71c2944807b2c395339"
+    },
+    {
+      "label": "open payout",
+      "hash": "0x64447f697bdbbab0e73078593b862adf624b5fc1585b956b93d3c0be23e6e144"
+    },
+    {
+      "label": "file 1",
+      "hash": "0x31d8aa003fd189cbe606a40263c2e443bdc340d3a21a0331d5ca1ace6a5ae208"
+    },
+    {
+      "label": "adjudicate 1",
+      "hash": "0x8c0489114c36ba99ee41917b7e96ebe2e218432c84b96b781303c12685c4e7a7"
+    }
+  ],
+  "contract": "0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E"
+}

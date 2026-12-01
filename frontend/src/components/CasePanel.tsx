@@ -153,6 +153,10 @@ export default function CasePanel({ round, now, wallet, balance, appeal, payout,
                     ? `Claim ${payout !== null ? gen(payout + appeal.bond) : "award"}`
                     : `Take back your ${gen(appeal.bond)} bond`}
                 </button>
+              ) : phase === "over" ? (
+                <button className="btn" disabled={busy} onClick={() => run("Your bond was returned.", "claim", [appeal.id])}>
+                  Take back your {gen(appeal.bond)} bond
+                </button>
               ) : (
                 <p className="hint">Claims open in {until(round.claims_start, now)}. Payouts wait until every case is decided, so the reserve is split fairly.</p>
               )}
