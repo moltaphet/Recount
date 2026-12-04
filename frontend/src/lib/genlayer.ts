@@ -74,7 +74,7 @@ async function read<T>(functionName: string, args: unknown[] = []): Promise<T> {
 
 export interface Tier { id: string; amount: string; description: string }
 export interface Criterion { id: string; text: string }
-export interface Source { chain: string; explorer_api: string; snapshot_block: number }
+export interface Source { chain: string; explorer_apis: string[]; snapshot_block: number }
 export type Mode = "payout" | "registry";
 export interface Round {
   id: number; title: string; mode: Mode; project: string; criteria: Criterion[]; tiers: Tier[];
@@ -88,9 +88,12 @@ export interface RoundSummary {
   appeal_count: number; sealed: boolean; chains: string[];
 }
 export interface Facts {
-  tx_count: number; truncated: boolean; incoming_count: number; outgoing_count: number;
-  failed_count: number; contract_creations: number; first_tx_date: string; last_tx_date: string;
-  active_days: number; active_months: number; distinct_counterparties: number; first_funder: string;
+  tx_count: number; truncated: boolean; contract_creations: number; first_tx_date: string; last_tx_date: string;
+  active_days: number; active_months: number; first_funder: string;
+  // v3: provider-stable (docs/V3-DESIGN.md §3.1)
+  sent_count?: number; received_count?: number; distinct_senders?: number;
+  // v2 rounds still on the older contract
+  distinct_counterparties?: number;
 }
 export interface Governance { votes: number; spaces: number; first_vote_date: string; last_vote_date: string }
 export interface Evidence {
@@ -102,6 +105,7 @@ export interface Appeal {
   bond: bigint; status: "FILED" | "APPROVED" | "REJECTED" | "REFUNDED" | "CLAIMED";
   outcome_kind: string; outcome_code: string; tier: string; award: bigint; payout: bigint;
   evidence: Evidence | null; reasons: string[]; filed_at: number;
+  providers?: Record<string, string>; // v3: which provider the leader reached, per chain
 }
 
 // Calldata maps come back as Map in genlayer-js; normalise to plain objects.
@@ -128,7 +132,9 @@ export async function getRound(id: number): Promise<Round> {
     paid_out: big(r.paid_out), appeal_count: num(r.appeal_count), min_tx_count: num(r.min_tx_count),
     min_active_months: num(r.min_active_months), merkle_leaves: num(r.merkle_leaves),
     sources: ((r.sources as Record<string, unknown>[]) ?? []).map((s) => ({
-      chain: String(s.chain), explorer_api: String(s.explorer_api), snapshot_block: num(s.snapshot_block),
+      chain: String(s.chain), snapshot_block: num(s.snapshot_block),
+      // v3 lists several providers; v2 rounds have a single explorer_api.
+      explorer_apis: Array.isArray(s.explorer_apis) ? (s.explorer_apis as unknown[]).map(String) : [String(s.explorer_api)],
     })),
   };
 }

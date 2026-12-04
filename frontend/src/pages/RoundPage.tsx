@@ -138,7 +138,7 @@ export default function RoundPage({ id, wallet, onWallet }: Props) {
               <table className="tiers">
                 <tbody>
                   {round.sources.map((s) => (
-                    <tr key={s.chain}><th scope="row">{s.chain}</th><td>Transactions on {new URL(s.explorer_api).host}</td><td className="num">up to block {s.snapshot_block.toLocaleString("en-US")}</td></tr>
+                    <tr key={s.chain}><th scope="row">{s.chain}</th><td>Transactions from {s.explorer_apis.map((u) => new URL(u).host).join(", then ")}</td><td className="num">up to block {s.snapshot_block.toLocaleString("en-US")}</td></tr>
                   ))}
                   {round.governance_time > 0 && (
                     <tr><th scope="row">snapshot</th><td>Governance votes on Snapshot</td><td className="num">before {date(round.governance_time)}</td></tr>

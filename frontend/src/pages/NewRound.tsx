@@ -6,13 +6,17 @@ import { href } from "../lib/route";
 import Connect from "../components/Connect";
 
 // Explorers that answered a browser-like User-Agent without an API key (checked 2026-11-26).
+// Providers per chain, tried in order (docs/V3-DESIGN.md §3.2). Each answered Studio's
+// validators on 2026-12-02 (scripts/provider_survey.py). base is left out: it answered 503 to
+// validators on every attempt on 2026-12-01. Optimism's two hosts may share one backend.
 const CHAINS = [
-  { chain: "ethereum", explorer_api: "https://eth.blockscout.com/api", example: "21000000" },
-  { chain: "optimism", explorer_api: "https://explorer.optimism.io/api", example: "128000000" },
-  { chain: "arbitrum", explorer_api: "https://arbitrum.blockscout.com/api", example: "280000000" },
-  { chain: "base", explorer_api: "https://base.blockscout.com/api", example: "23000000" },
-  { chain: "polygon", explorer_api: "https://polygon.blockscout.com/api", example: "65000000" },
-  { chain: "zksync", explorer_api: "https://zksync.blockscout.com/api", example: "50000000" },
+  { chain: "ethereum", example: "21000000",
+    explorer_apis: ["https://eth.blockscout.com/api", "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api"] },
+  { chain: "optimism", example: "128000000",
+    explorer_apis: ["https://explorer.optimism.io/api", "https://optimism.blockscout.com/api"] },
+  { chain: "arbitrum", example: "280000000", explorer_apis: ["https://arbitrum.blockscout.com/api"] },
+  { chain: "polygon", example: "65000000", explorer_apis: ["https://polygon.blockscout.com/api"] },
+  { chain: "zksync", example: "50000000", explorer_apis: ["https://zksync.blockscout.com/api"] },
 ];
 const MAX_SOURCES = 4;
 const DAY = 86400;
@@ -88,7 +92,7 @@ export default function NewRound({ wallet, onWallet }: { wallet: Wallet | null; 
         mode,
         criteria: criteria.map((c) => ({ id: c.id.trim(), text: c.text.trim() })),
         tiers: tiers.map((t) => ({ id: t.id.trim(), amount: parseUnits(t.amount, 18).toString(), description: t.description.trim() })),
-        sources: chosen.map((c) => ({ chain: c.chain, explorer_api: c.explorer_api, snapshot_block: Number(chains[c.chain]) })),
+        sources: chosen.map((c) => ({ chain: c.chain, explorer_apis: c.explorer_apis, snapshot_block: Number(chains[c.chain]) })),
         governance_time: useGov ? Math.floor(Date.parse(`${govDate}T00:00:00Z`) / 1000) : 0,
         exclusion_url: exclusionUrl.trim(),
         max_txs: 500,
@@ -172,12 +176,14 @@ export default function NewRound({ wallet, onWallet }: { wallet: Wallet | null; 
 
         <fieldset>
           <legend>Evidence validators read</legend>
-          <p className="hint">Up to {MAX_SOURCES} chains. Each needs the block your snapshot was taken at: activity after it is ignored.</p>
+          <p className="hint">Up to {MAX_SOURCES} chains. Each needs the block your snapshot was taken at: activity after it is ignored.
+            When a data provider is busy, validators move on to the next one for that chain; a chain with one provider waits for it.</p>
           <div className="chains">
             {CHAINS.map((c) => (
               <div key={c.chain} className={`chain ${c.chain in chains ? "is-on" : ""}`}>
                 <label><input type="checkbox" checked={c.chain in chains} onChange={() => toggleChain(c.chain)}
-                  disabled={!(c.chain in chains) && chosen.length >= MAX_SOURCES} /> {c.chain}</label>
+                  disabled={!(c.chain in chains) && chosen.length >= MAX_SOURCES} /> {c.chain}
+                  <small className="hint">{c.explorer_apis.length > 1 ? `${c.explorer_apis.length} data providers` : "1 data provider"}</small></label>
                 {c.chain in chains && (
                   <input aria-label={`${c.chain} snapshot block`} inputMode="numeric" value={chains[c.chain]} placeholder={`block, e.g. ${c.example}`}
                     onChange={(e) => setChains({ ...chains, [c.chain]: e.target.value.replace(/\D/g, "") })} />

@@ -13,7 +13,9 @@ function FactsGrid({ f }: { f: Facts }) {
       <div><dt>Transactions</dt><dd>{f.tx_count}{f.truncated ? "+" : ""}</dd></div>
       <div><dt>Active months</dt><dd>{f.active_months}</dd></div>
       <div><dt>Active days</dt><dd>{f.active_days}</dd></div>
-      <div><dt>Counterparties</dt><dd>{f.distinct_counterparties}</dd></div>
+      {f.distinct_senders !== undefined
+        ? <div><dt>Received from</dt><dd>{f.distinct_senders} addresses</dd></div>
+        : <div><dt>Counterparties</dt><dd>{f.distinct_counterparties}</dd></div>}
       <div><dt>First transaction</dt><dd>{f.first_tx_date || "None"}</dd></div>
       <div><dt>First funded by</dt><dd>{f.first_funder ? short(f.first_funder) : "Nobody"}</dd></div>
     </dl>
@@ -71,6 +73,10 @@ export default function Verdict({ appeal, round }: { appeal: Appeal; round: Roun
             </div>
           ))}
         </details>
+      )}
+
+      {appeal.providers && Object.keys(appeal.providers).length > 0 && (
+        <p className="hint">Data from {Object.entries(appeal.providers).map(([c, h]) => `${h} (${c})`).join(", ")}.</p>
       )}
 
       {hasFacts && facts.governance && (
