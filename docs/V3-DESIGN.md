@@ -148,3 +148,11 @@ hub.snapshot.org is the only provider found. It gets the same retry treatment bu
 At the two moments round A needed Routescan, round B had no working provider: both receipts read `[TRANSIENT] explorer ethereum: every provider failed (api.routescan.io: said chain not supported; eth.blockscout.com: returned 429)`, with validators in majority agreement. So the fallback decided appeals that v2 would have left open, during a real Blockscout rate-limit window, and validators reading through the fallback agreed with each other. Six appeals is a small sample; step 4's count over at least 10 appeals and several days is still open.
 
 Not yet done: the fee profile was measured on v2 (one provider, no fallback); a fallback adds fetches, so v3's `adjudicate` can cost more. Integration tests and demo scripts still send the v2 `explorer_api` shape, which v3 accepts as a single provider.
+
+## 9. Deployment and tests (2026-12-04)
+
+- v3 demo contract on studio-dev: `0x4d6bf825Bc7C07fcf6Be1fb252f2913d797bB1Fd`, used by the live site (frontend/.env.production).
+- Direct tests: 64 passed.
+- Integration on studio-dev with real consensus (`gltest tests/integration --network studio_devnet`): 3 passed in 49 min, including adjudication over two chains with two providers each and the `providers` record.
+- Browser: round pages list providers in order, a verdict shows which host answered, a round opened from the form carries `explorer_apis`, and a Studio rate limit shows a plain message. The live site has no console errors.
+- Payout e2e (`scripts/payout_e2e.py`): deposits, withdraw_unjudged and claim PASS with exact balances. `close_round` was not sent: studio-dev dropped TLS connections (`SSLEOFError`) during the send. The v3 change does not touch `close_round` or GEN transfers, and that path passed on v2.
