@@ -2,12 +2,13 @@
 # { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
 
 """
-Recount v2: an appeals court for airdrops.
+Recount v3: an appeals court for airdrops.
 
 A project opens a round with frozen criteria, tiers and evidence sources.
 Excluded addresses file appeals with a bond. `adjudicate` runs one
 nondeterministic block: validators fetch the project's exclusion record, the
-claimant's history on every listed chain (up to a fixed block per chain) and,
+claimant's history on every listed chain (up to a fixed block per chain, from
+the first of up to three providers that answers) and,
 optionally, their Snapshot governance votes (up to a fixed time). Facts are
 computed with pure code and compared exactly; only then does an LLM apply the
 criteria.
@@ -45,6 +46,7 @@ ERROR_LLM = "[LLM_ERROR]"
 MIN_CLAIM_DELAY = 3600          # seconds between adjudication_ends and claims_start
 MAX_TXS = 1000                  # hard cap on explorer page size per chain
 MAX_SOURCES = 4                 # chains per round
+MAX_PROVIDERS = 3               # explorer APIs per chain, tried in order
 MAX_STATEMENT = 1000            # chars
 MAX_CRITERIA = 10
 MAX_TIERS = 10
@@ -55,7 +57,7 @@ MAX_RESPONSE_BYTES = 2_000_000
 
 # Some explorers (Cloudflare-fronted Blockscout instances) answer 403 to clients
 # without a browser-like User-Agent. Measured 2026-11-26.
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; Recount/2; +https://github.com/moltaphet/Recount)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; Recount/3; +https://github.com/moltaphet/Recount)"}
 SNAPSHOT_GRAPHQL = "https://hub.snapshot.org/graphql"
 
 # Status codes that mean "the same request would get the same answer".
@@ -87,7 +89,7 @@ class Round:
     mode: str
     criteria_json: str
     tiers_json: str
-    sources_json: str              # [{chain, explorer_api, snapshot_block}]
+    sources_json: str              # [{chain, explorer_apis: [url, ...], snapshot_block}]
     governance_time: u256          # 0 = no governance evidence
     exclusion_url: str
     max_txs: u256
@@ -125,6 +127,7 @@ class Appeal:
     evidence_json: str
     reasons_json: str
     filed_at: u256
+    providers_json: str            # {chain: host} the leader used; transparency only, never compared
 
 
 # ---------------------------------------------------------------------------
@@ -195,53 +198,71 @@ def _txs_before(txs: list, snapshot_block: int) -> list:
 
 
 def compute_facts(kept: list, address: str, truncated: bool) -> dict:
-    """Normalize (timestamp, block, tx) tuples into exact-comparable facts."""
+    """Normalize (timestamp, block, tx) tuples into exact-comparable facts.
+
+    Uses only fields that agreed across providers (docs/V3-DESIGN.md §2): hash, blockNumber,
+    timeStamp, from, value, contractAddress. Not `to` (Blockscout often leaves it empty) and
+    not `isError` (providers contradicted each other), so validators reading different
+    providers still compute identical facts.
+    """
     address = address.lower()
-    kept = sorted(kept, key=lambda x: (x[0], x[1], str(x[2].get("hash", ""))))
-    incoming = outgoing = failed = creations = 0
-    counterparties: set = set()
+    kept = sorted(kept, key=lambda x: (x[0], x[1], str(x[2].get("hash", "")).lower()))
+    sent = received = creations = 0
+    senders: set = set()
     months: set = set()
     days: set = set()
     first_funder = ""
     for ts, _, t in kept:
         frm = str(t.get("from", "")).lower()
-        to = str(t.get("to", "") or "").lower()
-        if str(t.get("isError", "0")) == "1":
-            failed += 1
         if frm == address:
-            outgoing += 1
-            if to:
-                counterparties.add(to)
-            else:
+            sent += 1
+            if str(t.get("contractAddress", "") or ""):
                 creations += 1
-        if to == address:
-            incoming += 1
+        else:
+            # txlist only returns transactions that involve the address, so anything it
+            # did not send, it received.
+            received += 1
             if frm:
-                counterparties.add(frm)
+                senders.add(frm)
             try:
                 value = int(t.get("value", "0"))
             except (ValueError, TypeError):
                 value = 0
-            if not first_funder and value > 0 and frm != address:
+            if not first_funder and value > 0 and frm:
                 first_funder = frm
         date = _utc_date(ts)
         days.add(date)
         months.add(date[:7])
-    counterparties.discard(address)
     return {
         "tx_count": len(kept),
         "truncated": truncated,
-        "incoming_count": incoming,
-        "outgoing_count": outgoing,
-        "failed_count": failed,
+        "sent_count": sent,
+        "received_count": received,
+        "distinct_senders": len(senders),
         "contract_creations": creations,
         "first_tx_date": _utc_date(kept[0][0]) if kept else "",
         "last_tx_date": _utc_date(kept[-1][0]) if kept else "",
         "active_days": len(days),
         "active_months": len(months),
-        "distinct_counterparties": len(counterparties),
         "first_funder": first_funder,
     }
+
+
+def complete_blocks(txs: list, kept: list, max_txs: int) -> tuple:
+    """(kept, truncated). A full page may end mid-block, and providers order a block's
+    transactions differently, so drop that last block to make the page provider-independent."""
+    if len(txs) < max_txs:
+        return kept, False
+    blocks = []
+    for t in txs:
+        try:
+            blocks.append(int(t.get("blockNumber", "0")))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    if not blocks:
+        return kept, True
+    last = max(blocks)
+    return [k for k in kept if k[1] < last], True
 
 
 def governance_facts(votes: list, cutoff: int) -> dict:
@@ -348,6 +369,9 @@ ALLOCATION TIERS (pick exactly one id if approved):
 
 FACTS (computed by code, ground truth, do not contradict them):
 - "chains": on-chain history per chain, up to each chain's snapshot block
+  (sent_count / received_count: transactions the address sent / received;
+   distinct_senders: different addresses that sent to it; first_funder: the first
+   address that sent it value; "truncated": the history was longer than the page read)
 - "total": the same measures combined across chains (active months is the union)
 - "governance": Snapshot votes before the cutoff time (absent if not used)
 {facts}
@@ -447,11 +471,15 @@ def _post_json(url: str, payload: dict, label: str):
     return _check_response(res, label)
 
 
-def _chain_txs(source: dict, claimant: str, max_txs: int) -> list:
-    label = f"explorer {source['chain']}"
+def _host(url: str) -> str:
+    return url.split("/")[2] if url.count("/") >= 2 else url
+
+
+def _provider_txs(api: str, chain: str, snapshot_block: int, claimant: str, max_txs: int) -> list:
+    label = f"explorer {chain}"
     url = (
-        f"{source['explorer_api']}?module=account&action=txlist&address={claimant}"
-        f"&startblock=0&endblock={source['snapshot_block']}&page=1&offset={max_txs}&sort=asc"
+        f"{api}?module=account&action=txlist&address={claimant}"
+        f"&startblock=0&endblock={snapshot_block}&page=1&offset={max_txs}&sort=asc"
     )
     data = _fetch_json(url, label)
     if not isinstance(data, dict):
@@ -462,6 +490,26 @@ def _chain_txs(source: dict, claimant: str, max_txs: int) -> list:
     if str(data.get("status")) == "0" and isinstance(result, list) and len(result) == 0:
         return []  # "No transactions found"
     raise gl.vm.UserError(f"{ERROR_TRANSIENT} {label} said {str(data.get('message', ''))[:60]}")
+
+
+def _chain_txs(source: dict, claimant: str, max_txs: int) -> tuple:
+    """(txs, host of the provider that answered). Tries the round's providers in order.
+
+    A rate limit or outage at one provider ([TRANSIENT]) and a provider-specific 400/404/410
+    ([EXTERNAL]) both move on to the next provider: neither says anything about the wallet.
+    Only when every provider failed does the whole evaluation stop as [TRANSIENT].
+    """
+    failures = []
+    for api in source["explorer_apis"]:
+        try:
+            return _provider_txs(api, source["chain"], source["snapshot_block"], claimant, max_txs), _host(api)
+        except gl.vm.UserError as e:
+            text = _error_text(e)
+            if not (text.startswith(ERROR_TRANSIENT) or text.startswith(ERROR_EXTERNAL)):
+                raise
+            detail = text.split("] ", 1)[-1].replace(f"explorer {source['chain']} ", "")
+            failures.append(f"{_host(api)}: {detail}")
+    raise gl.vm.UserError(f"{ERROR_TRANSIENT} explorer {source['chain']}: every provider failed ({'; '.join(failures)})"[:300])
 
 
 def _snapshot_votes(claimant: str, cutoff: int) -> list:
@@ -476,21 +524,22 @@ def _snapshot_votes(claimant: str, cutoff: int) -> list:
     return votes
 
 
-def gather_evidence(cfg: dict, claimant: str) -> dict:
-    """Exclusion record, per-chain and total facts, governance, hard gate. Reproducible by validators."""
+def gather_evidence(cfg: dict, claimant: str) -> tuple:
+    """(evidence, providers used). The evidence is reproducible by validators whichever
+    provider they reach; the providers used are reported separately and never compared."""
     exclusion = parse_exclusion(
         _fetch_json(cfg["exclusion_url"].replace("{address}", claimant), "exclusion record")
     )
     if exclusion["allocation"] > 0:
-        return {"kind": KIND_INVALID, "code": "already_allocated", "exclusion": exclusion, "facts": {}}
+        return {"kind": KIND_INVALID, "code": "already_allocated", "exclusion": exclusion, "facts": {}}, {}
 
     chains = {}
     combined = []
     any_truncated = False
+    used = {}
     for source in cfg["sources"]:
-        txs = _chain_txs(source, claimant, cfg["max_txs"])
-        truncated = len(txs) >= cfg["max_txs"]
-        kept = _txs_before(txs, source["snapshot_block"])
+        txs, used[source["chain"]] = _chain_txs(source, claimant, cfg["max_txs"])
+        kept, truncated = complete_blocks(txs, _txs_before(txs, source["snapshot_block"]), cfg["max_txs"])
         chains[source["chain"]] = compute_facts(kept, claimant, truncated)
         combined.extend(kept)
         any_truncated = any_truncated or truncated
@@ -500,8 +549,8 @@ def gather_evidence(cfg: dict, claimant: str) -> dict:
 
     code = hard_gate(facts["total"], cfg["min_tx_count"], cfg["min_active_months"])
     if code:
-        return {"kind": KIND_REJECTED, "code": code, "exclusion": exclusion, "facts": facts}
-    return {"kind": KIND_VERDICT, "code": "", "exclusion": exclusion, "facts": facts}
+        return {"kind": KIND_REJECTED, "code": code, "exclusion": exclusion, "facts": facts}, used
+    return {"kind": KIND_VERDICT, "code": "", "exclusion": exclusion, "facts": facts}, used
 
 
 def judge(cfg: dict, evidence: dict, criterion_id: str, statement: str) -> dict:
@@ -576,10 +625,17 @@ def _clean_sources(raw) -> list:
     for s in raw:
         _expect(isinstance(s, dict), "source must be an object")
         chain = str(s.get("chain", "")).strip().lower()
-        api = str(s.get("explorer_api", "")).strip()
+        apis = s.get("explorer_apis")
+        if apis is None and s.get("explorer_api") is not None:
+            apis = [s.get("explorer_api")]        # v2 shape: one provider
         _expect(0 < len(chain) <= 24 and chain.replace("-", "").isalnum(), "source chain must be a short name")
-        _expect(api.startswith("https://") and "?" not in api, "explorer_api must be https without query")
-        out.append({"chain": chain, "explorer_api": api,
+        _expect(isinstance(apis, list) and 0 < len(apis) <= MAX_PROVIDERS,
+                f"explorer_apis: 1-{MAX_PROVIDERS} provider URLs per chain")
+        apis = [str(a).strip() for a in apis]
+        for api in apis:
+            _expect(api.startswith("https://") and "?" not in api, "explorer_apis must be https without query")
+        _expect(len(set(apis)) == len(apis), "duplicate provider URL")
+        out.append({"chain": chain, "explorer_apis": apis,
                     "snapshot_block": _as_int(s.get("snapshot_block"), "snapshot_block", 1)})
     _expect(len({s["chain"] for s in out}) == len(out), "duplicate source chain")
     return out
@@ -751,6 +807,7 @@ class Recount(gl.contract.Contract):
             evidence_json="",
             reasons_json="[]",
             filed_at=now,
+            providers_json="{}",
         )
         self.appeal_of[key] = appeal_id
         self.round_appeals.get_or_insert_default(round_id).append(appeal_id)
@@ -772,8 +829,8 @@ class Recount(gl.contract.Contract):
         statement = str(a.statement)
 
         def leader_fn() -> dict:
-            evidence = gather_evidence(cfg, claimant)
-            out = {"kind": evidence["kind"], "code": evidence["code"], "evidence": evidence,
+            evidence, used = gather_evidence(cfg, claimant)
+            out = {"kind": evidence["kind"], "code": evidence["code"], "evidence": evidence, "providers": used,
                    "approved": False, "tier": "", "criterion_id": "", "reasons": []}
             if evidence["kind"] == KIND_VERDICT:
                 out.update(judge(cfg, evidence, criterion_id, statement))
@@ -782,7 +839,7 @@ class Recount(gl.contract.Contract):
         def validator_fn(leaders_res) -> bool:
             if not isinstance(leaders_res, gl.vm.Return):
                 return _validator_on_leader_error(leaders_res, leader_fn)
-            mine = gather_evidence(cfg, claimant)
+            mine, _ = gather_evidence(cfg, claimant)   # whichever provider this node reached
             return validator_agrees(
                 leaders_res.calldata, mine, lambda: judge(cfg, mine, criterion_id, statement)
             )
@@ -793,6 +850,7 @@ class Recount(gl.contract.Contract):
         a.outcome_code = result["code"]
         a.evidence_json = json.dumps(result["evidence"], sort_keys=True)
         a.reasons_json = json.dumps(result.get("reasons", []))
+        a.providers_json = json.dumps(result.get("providers", {}), sort_keys=True)
 
         if result["kind"] == KIND_VERDICT and result["approved"]:
             tier = result["tier"]
@@ -944,6 +1002,7 @@ class Recount(gl.contract.Contract):
             "evidence": json.loads(a.evidence_json) if a.evidence_json else None,
             "reasons": json.loads(a.reasons_json),
             "filed_at": int(a.filed_at),
+            "providers": json.loads(a.providers_json) if a.providers_json else {},
         }
 
     @gl.public.view

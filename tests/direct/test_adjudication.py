@@ -26,7 +26,8 @@ def test_approved_verdict_awards_tier(setup, direct_vm, direct_alice):
     assert facts["active_months"] == 4
     assert facts["first_tx_date"] == "2024-01-05"
     assert facts["first_funder"] == "0x1111111111111111111111111111111111111111"
-    assert facts["distinct_counterparties"] == 5
+    assert facts["sent_count"] == 4 and facts["received_count"] == 1
+    assert facts["distinct_senders"] == 1
     r = contract.get_round(rid)
     assert r["total_awarded"] == 25 * GEN
     assert r["bonds_held"] == GEN
@@ -92,7 +93,7 @@ def test_bot_protection_403_is_transient_and_keeps_appeal_pending(setup, direct_
     aid = file(direct_vm, contract, direct_alice, rid)
     mock_sources(direct_vm, explorer_status=403, explorer_body={"error": "blocked"})
 
-    with direct_vm.expect_revert("[TRANSIENT] explorer ethereum returned 403"):
+    with direct_vm.expect_revert("[TRANSIENT] explorer ethereum: every provider failed (eth.blockscout.com: returned 403)"):
         contract.adjudicate(aid)
     assert contract.get_appeal(aid)["status"] == "FILED"
 
@@ -120,7 +121,7 @@ def test_explorer_notok_is_transient(setup, direct_vm, direct_alice):
     aid = file(direct_vm, contract, direct_alice, rid)
     mock_sources(direct_vm, explorer_body={"status": "0", "message": "NOTOK", "result": "Max rate limit reached"})
 
-    with direct_vm.expect_revert("[TRANSIENT] explorer ethereum said NOTOK"):
+    with direct_vm.expect_revert("[TRANSIENT] explorer ethereum: every provider failed (eth.blockscout.com: said NOTOK)"):
         contract.adjudicate(aid)
 
 

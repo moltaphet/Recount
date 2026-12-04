@@ -65,7 +65,7 @@ def test_one_chain_blocked_is_transient_for_the_whole_appeal(direct_vm, direct_d
     aid = file(direct_vm, contract, direct_alice, rid)
     mock_sources(direct_vm, txs=[])
     mock_chain(direct_vm, r"base\.blockscout\.com", status=403, body={"error": "blocked"})
-    with direct_vm.expect_revert("[TRANSIENT] explorer base returned 403"):
+    with direct_vm.expect_revert("[TRANSIENT] explorer base: every provider failed (base.blockscout.com: returned 403)"):
         contract.adjudicate(aid)
     assert contract.get_appeal(aid)["status"] == "FILED"
 
