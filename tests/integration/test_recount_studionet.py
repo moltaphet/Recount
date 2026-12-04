@@ -38,10 +38,10 @@ def _config(exclusion_url: str, now: int) -> dict:
         "title": "Recount integration round",
         "criteria": [{"id": "active", "text": "Sent at least one transaction on Ethereum mainnet before the snapshot."}],
         "tiers": [{"id": "base", "amount": str(GEN // 10), "description": "Meets the criterion."}],
-        # v2: two chains (base answers 403 without a browser-like User-Agent) plus Snapshot governance.
+        # v3: two chains, each with two providers tried in order, plus Snapshot governance.
         "sources": [
-            {"chain": "ethereum", "explorer_api": "https://eth.blockscout.com/api", "snapshot_block": 20_000_000},
-            {"chain": "base", "explorer_api": "https://base.blockscout.com/api", "snapshot_block": 15_000_000},
+            {"chain": "ethereum", "snapshot_block": 20_000_000, "explorer_apis": ["https://eth.blockscout.com/api", "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api"]},
+            {"chain": "optimism", "snapshot_block": 120_000_000, "explorer_apis": ["https://explorer.optimism.io/api", "https://optimism.blockscout.com/api"]},
         ],
         "governance_time": 1_718_000_000,
         "exclusion_url": exclusion_url,
@@ -137,7 +137,8 @@ def test_adjudicate_with_real_consensus(gl_client, deployed):
     assert a["status"] == "REJECTED"
     assert a["outcome_kind"] == "verdict"
     facts = a["evidence"]["facts"]
-    assert set(facts["chains"]) == {"ethereum", "base"}
+    assert set(facts["chains"]) == {"ethereum", "optimism"}
+    assert set(a["providers"]) == {"ethereum", "optimism"}   # v3: which provider answered, per chain
     assert facts["total"]["tx_count"] == 0
     assert facts["governance"]["votes"] == 0
     assert contract.get_round(args=[rid]).call()["reserve"] == GEN // 2 + GEN // 100

@@ -1,4 +1,4 @@
-"""Deploy Recount v2 to studionet and open two demo rounds (registry + payout) for the frontend.
+"""Deploy Recount v3 to studionet and open two demo rounds (registry + payout) for the frontend.
 
 Usage:  ~/.venvs/genlayer/bin/python scripts/deploy_demo.py [studionet|studio-dev]
 
@@ -80,7 +80,7 @@ def main() -> None:
           "title": "Onchain builders, season 1",
           "mode": "registry",
           "criteria": [
-              {"id": "builder", "text": "Was active on Ethereum or Base in at least 4 different months before the snapshot."},
+              {"id": "builder", "text": "Was active on Ethereum or Optimism in at least 4 different months before the snapshot."},
               {"id": "voter", "text": "Voted in DAO governance on Snapshot at least 3 times before the cutoff."},
           ],
           "tiers": [
@@ -88,8 +88,8 @@ def main() -> None:
               {"id": "plus", "amount": str(1500 * GEN), "description": "Meets both rules."},
           ],
           "sources": [
-              {"chain": "ethereum", "explorer_api": "https://eth.blockscout.com/api", "snapshot_block": 21_000_000},
-              {"chain": "base", "explorer_api": "https://base.blockscout.com/api", "snapshot_block": 23_000_000},
+              {"chain": "ethereum", "snapshot_block": 21_000_000, "explorer_apis": ["https://eth.blockscout.com/api", "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api"]},
+              {"chain": "optimism", "snapshot_block": 128_000_000, "explorer_apis": ["https://explorer.optimism.io/api", "https://optimism.blockscout.com/api"]},
           ],
           "governance_time": 1_733_000_000,
           }, 0),
@@ -107,7 +107,7 @@ def main() -> None:
               {"id": "plus", "amount": str(5 * GEN // 2),
                "description": "Meets both criteria with activity spread over 6 or more months."},
           ],
-          "sources": [{"chain": "ethereum", "explorer_api": "https://eth.blockscout.com/api", "snapshot_block": 20_000_000}],
+          "sources": [{"chain": "ethereum", "snapshot_block": 20_000_000, "explorer_apis": ["https://eth.blockscout.com/api", "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api"]}],
           }, 50 * GEN),
     ]
     for cfg, reserve in rounds:

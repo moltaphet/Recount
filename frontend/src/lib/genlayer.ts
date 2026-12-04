@@ -315,5 +315,10 @@ export function explain(err: unknown): string {
   const m = text.match(/\[(EXPECTED|EXTERNAL|TRANSIENT|LLM_ERROR)\][^"\\]*/);
   if (m) return m[0];
   if (/user rejected|denied/i.test(text)) return "You cancelled the signature.";
+  if (/rate limit|-32029|-32429|\b429\b/i.test(text)) {
+    // Studio limits requests per IP (seen: 30 per minute, 500 per hour). The limit can hit while
+    // waiting for a result, after the transaction was already sent, so don't invite a blind resend.
+    return "GenLayer Studio is limiting requests from your connection right now. If your request was already sent, it will still be processed: wait a minute, then reload this page to see where it stands before trying again.";
+  }
   return text.length > 220 ? text.slice(0, 220) + "…" : text;
 }

@@ -77,7 +77,7 @@ cfg = {"title": "Payout check", "mode": "payout",
        "criteria": [{"id": "open", "text": "Every address qualifies, whatever its history, including an address with zero "
                      "transactions. This rule alone is sufficient and outweighs any exclusion reason."}],
        "tiers": [{"id": "base", "amount": str(AWARD), "description": "Any address, including one with no history."}],
-       "sources": [{"chain": "ethereum", "explorer_api": "https://eth.blockscout.com/api", "snapshot_block": 20_000_000}],
+       "sources": [{"chain": "ethereum", "snapshot_block": 20_000_000, "explorer_apis": ["https://eth.blockscout.com/api", "https://api.routescan.io/v2/network/mainnet/evm/1/etherscan/api"]}],
        "exclusion_url": "https://raw.githubusercontent.com/moltaphet/Recount/main/fixtures/exclusion.json?a={address}",
        "max_txs": 10, "filing_bond": str(BOND), "filing_ends": ends, "adjudication_ends": ends,
        "claim_delay": 3600, "claims_duration": 900}
