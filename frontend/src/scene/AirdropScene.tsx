@@ -9,9 +9,9 @@
 //   approved  your coin settles on the crate as its emblem; straps turn green
 //   rejected  your coin turns red and falls to the ground
 
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, Line, RoundedBox } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 export type ScenePhase = "idle" | "filed" | "judging" | "approved" | "rejected";
@@ -335,9 +335,23 @@ function Rig({ phase }: { phase: ScenePhase }) {
   return null;
 }
 
-export default function AirdropScene({ phase }: { phase: ScenePhase }) {
+// Capture mode (dev only, see capture.tsx): the clock stops and a script steps
+// it, so recorded frames are evenly spaced however slow the capture is.
+function ManualClock() {
+  const advance = useThree((s) => s.advance);
+  useEffect(() => {
+    const w = window as unknown as { __scene?: { step: (seconds: number) => void } };
+    let t = 0;
+    w.__scene = { step: (seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) advance((t += 1 / 60)); } };
+    return () => { delete w.__scene; };
+  }, [advance]);
+  return null;
+}
+
+export default function AirdropScene({ phase, capture = false }: { phase: ScenePhase; capture?: boolean }) {
   return (
-    <Canvas shadows dpr={[1, 1.75]} camera={{ position: [0, 1.55, 8.2], fov: 38 }} gl={{ antialias: true }}>
+    <Canvas shadows dpr={capture ? 2 : [1, 1.75]} frameloop={capture ? "never" : "always"} camera={{ position: [0, 1.55, 8.2], fov: 38 }} gl={{ antialias: true }}>
+      {capture && <ManualClock />}
       <color attach="background" args={["#E8EDF1"]} />
       <fog attach="fog" args={["#E8EDF1", 8, 16]} />
       <ambientLight intensity={0.6} />

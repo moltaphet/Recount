@@ -1,0 +1,14 @@
+{
+  "name": "recount-showcase",
+  "private": true,
+  "type": "module",
+  "description": "Screenshots and the README GIF, recorded from the running app with the installed Google Chrome.",
+  "scripts": {
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0",
+    "puppeteer-core": "26.0.0"
+  }
+}

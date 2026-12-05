@@ -95,7 +95,7 @@ export default function RoundPage({ id, wallet, onWallet }: Props) {
           <div className="hero-actions">
             <a className="btn btn-primary" href="#case">{appeal ? "See your case" : "File an appeal"}</a>
             {round && (
-              <p className="hero-round">
+              <p className="hero-meta">
                 <span>{round.sources.map((s) => s.chain).join(", ")}{round.governance_time ? ", Snapshot votes" : ""}</span>
                 <span>{phase === "filing" ? `filing closes in ${until(round.filing_ends, now)}` : "filing closed"}</span>
               </p>

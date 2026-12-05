@@ -1,195 +1,124 @@
-# Recount
+<p align="center"><img src="docs/media/airdrop.gif" width="420" alt="The Recount airdrop: a parachute carries the reward crate; your coin rises, five validator lenses converge on it, and the verdict turns the straps green."></p>
 
-**An appeals court for airdrops.** Wrongly flagged as a sybil? File your case with public evidence. GenLayer validators re-read the project's own published criteria, check your evidence independently, and pay approved claims from a reserve the project locked up front.
+<h1 align="center">Recount</h1>
 
-> Project 1 of 6 · GenLayer Intelligent Contract · GenVM v0.4 · Studio v0.123+
+<p align="center"><strong>An appeals court for airdrops, run by GenLayer validators.</strong><br>
+Cut from an airdrop by mistake? Ask for a recount. Validators re-check your wallet against the project's own published rules, and agree on a verdict that either pays out or that any chain can verify.</p>
 
-> **Design refined after review.** The authoritative design is now in [docs/REVIEW.md](docs/REVIEW.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The main changes from the original sketch below:
-> - payouts happen only after the adjudication window, pro rata if the reserve is oversubscribed;
-> - a per-round **exclusion record** proves the address really got 0 and gives the flag reason;
-> - claimants supply **no URLs**: evidence comes only from sources the project fixed at round creation, plus a quoted statement;
-> - 403/429/5xx count as transient errors, never as a rejection;
-> - on-chain facts up to a fixed snapshot block are compared exactly, and the LLM only interprets them.
->
-> **Status:**
-> - `contracts/recount.py` passes `genvm-lint` (only the E014 false positive the skill documents);
-> - 44 direct tests pass;
-> - the Studio dry-run passes (schema and constructor);
-> - studionet integration tests pass:
->   - deploy, `open_round` and `file_appeal`, all with Consensus v0.6 fees;
->   - a duplicate appeal that fails on-chain with state unchanged;
->   - `adjudicate` with real validator consensus: live web fetches and an LLM judge, which rejected a no-history claimant despite a prompt-injection attempt in the statement.
-> - Next: `fee-profile.json` and a genlayer-js frontend.
->
-> ```bash
-> GENVM_VERSION=v0.6.0-rc14 python -m pytest tests/direct
-> RECOUNT_EXCLUSION_URL='https://raw.githubusercontent.com/moltaphet/Recount/main/fixtures/exclusion.json?a={address}' \
->   gltest tests/integration -v -s --network studionet
-> ```
+<p align="center"><a href="https://moltaphet.github.io/Recount/"><strong>Live demo</strong></a> · <a href="docs/PITCH.md">Pitch</a> · <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="docs/V3-DESIGN.md">Evidence design (v3)</a></p>
 
 ---
 
 ## The problem
 
-Every large airdrop ships with a sybil filter, and every sybil filter has false positives. Real users get excluded with no explanation, no process, and no one to talk to. What happens next is always the same: angry threads, a Google Form nobody reads, a few loud accounts get quietly "fixed" in DMs, and everyone else is ignored. Projects lose goodwill at the exact moment they are trying to build community.
+Every large airdrop ships with a sybil filter, and every filter catches real users. They get excluded with no reason given and nobody to ask. The usual result is angry threads, a form nobody reads, and quiet fixes for whoever is loudest.
 
-Projects do not refuse appeals because they are evil. They refuse because reviewing thousands of claims by hand is expensive, slow, and looks biased whichever way it goes.
+Projects don't refuse appeals out of malice. Reviewing thousands of claims by hand is slow and expensive, and it looks biased whichever way it goes.
 
-## The idea
+## What Recount does
 
-The project publishes its eligibility criteria in plain English and locks a **reserve pool** in a Recount contract. An excluded user files an **appeal**: their address, the criterion they believe they meet, and links to public evidence (explorer pages, a public API for their on-chain activity, governance votes, GitHub contributions, and so on).
+1. **A project opens a round.** It publishes its rules in plain English, a tier table, which chains count and up to which block, and a record of why each wallet was excluded. Then it either locks a GEN reserve or chooses to pay its own token from a Merkle root. The rules freeze when the round opens.
+2. **An excluded wallet files an appeal.** It picks the rule it believes it meets, writes a short statement and posts a small bond. It submits **no links**: evidence comes only from the sources the round fixed.
+3. **Validators decide.** Each GenLayer validator independently:
+   - fetches the wallet's history from the round's block explorers;
+   - fetches Snapshot governance votes and the project's exclusion record;
+   - computes the same facts;
+   - asks an LLM to judge them against the rules.
 
-The contract asks GenLayer validators to judge the appeal **against the project's own published rules**. Each validator fetches the evidence itself and decides independently. If the appeal is approved, the user receives the allocation for their tier from the reserve. Every decision, with its reasoning, stays on-chain and can be appealed.
+   The verdict stands only if they agree.
+4. **The verdict pays.** In a payout round, approved wallets claim from the reserve, pro rata if it runs short. In a registry round, anyone seals a Merkle root in OpenZeppelin's format, and the project pays on its own chain with a standard distributor.
 
-The project keeps control of the rules. Recount only makes applying them transparent and cheap.
+<table>
+<tr>
+<td width="50%"><img src="docs/media/home.jpg" alt="Home page: 'Cut from the airdrop by mistake? Ask for a recount.' with the 3D parachute"></td>
+<td width="50%"><img src="docs/media/round.jpg" alt="A round page: Ethereum early users, season 1, with a 50.1 GEN reserve"></td>
+</tr>
+<tr>
+<td><img src="docs/media/rules.jpg" alt="The frozen rules, tiers, evidence sources with fallback providers, and the schedule"></td>
+<td><img src="docs/media/open-round.jpg" alt="The form a project uses to open a round"></td>
+</tr>
+</table>
 
-## Actors
+### A real verdict
 
-| Actor | Role |
-|---|---|
-| **Project** | Creates a round: criteria text, tier table, reserve deposit, appeal window, filing bond |
-| **Claimant** | Files an appeal with evidence links and posts a small filing bond (anti-spam) |
-| **Validators** | Fetch the evidence, judge it against the criteria, agree on the verdict |
-| **Anyone** | Can read every decision; can fund the reserve; can appeal a decision through GenLayer's appeal flow |
+Recorded from a live appeal on Studio: a fresh wallet with no Ethereum history asks for a recount. The round's minimums rejected it before any model was asked, and validators agreed on every fact. The card shows the project's exclusion reason, what validators found, and which explorer answered.
 
-## How it works
+<table>
+<tr>
+<td width="62%"><img src="docs/media/verdict-hero.jpg" alt="After the verdict: the crate's straps turn red and the validator beams fade"></td>
+<td width="38%"><img src="docs/media/verdict.jpg" alt="The verdict card: Recounted, not eligible, with reasons, the exclusion record and the facts"></td>
+</tr>
+</table>
 
-1. **Open a round.** `open_round(criteria, tiers, window_end, filing_bond)` is payable, so the project deposits the reserve with the call. The criteria text and tier table are frozen once the first appeal is filed.
-2. **File an appeal.** `file_appeal(round_id, criterion_id, evidence_urls, statement)` is payable and carries the filing bond. One open appeal per address per round.
-3. **Adjudicate.** `adjudicate(appeal_id)` runs the nondeterministic block:
-   - fetch every evidence URL (`gl.nondet.web.get` for APIs, `gl.nondet.web.render(mode="text")` for pages);
-   - extract **stable facts only**: first transaction date, number of active months, contract interactions in the allowed set, and so on. Never include follower counts, "last seen" fields, or other values that change between validators;
-   - ask the LLM to apply the frozen criterion to those facts and return `{"approved": bool, "tier": str, "reasons": [str]}`.
-4. **Settle.**
-   - Approved: the tier's allocation is sent from the reserve with `gl.chain.Account(claimant).emit_transfer(amount)` and the bond is refunded.
-   - Rejected: the bond goes to the reserve.
-   - Every verdict is stored with its reasons.
-5. **Close.** After `window_end`, the project can withdraw what is left of the reserve.
+## Why it has to be GenLayer
 
-## Why GenLayer (the boundary)
+The rules are written in natural language ("active in 3 different months", "funded organically, not by a farming cluster"), so a deterministic contract can't apply them. A project's own backend can't credibly judge its own exclusions either. GenLayer validators can fetch the web and use an LLM, yet still have to **agree**, so a verdict is neither the project's word nor one model's guess.
 
-| Owner | Responsibilities |
-|---|---|
-| **Frontend / backend** | Wallet connect, evidence form, preview ("you look eligible for tier B"), indexing verdicts for a leaderboard. The preview is **not authoritative.** |
-| **Recount contract** | Frozen criteria, reserve custody, the verdict, the payout, the appeal path |
-| **External sources** | Raw on-chain history and public profiles. They are trusted only to the extent that validators can re-fetch and normalize them |
+## How the verdict is made trustworthy
 
-A backend cannot do this credibly, because the project would be judging its own refusals. A deterministic contract cannot do it either, because the criteria are written in natural language ("meaningful participation", "not a farming cluster") and the evidence is heterogeneous.
+- **Facts are compared exactly; only the judgment is interpreted.**
+  - Validators must match on every fact: transaction count, active months, distinct senders, first funder, governance votes and the exclusion record.
+  - They must also agree on the decision: approved or not, which tier, and the outcome kind.
+  - The LLM's reasons are recorded but never compared.
+- **Provider-stable facts (v3).**
+  - Facts use only fields every explorer reports the same way, such as hash, block, time, sender, value and contract creation.
+  - Each chain lists up to three explorer APIs, tried in a fixed order. The one that answered is recorded and never compared.
+  - This came from measuring the problem first: Blockscout rate-limits Studio's shared egress (see [V3-DESIGN](docs/V3-DESIGN.md)).
+- **Errors are classified, never guessed.**
+  - A 429 or 5xx is `[TRANSIENT]` and means try again later. It never becomes a rejection.
+  - A rule-breaking request (a duplicate appeal, a closed window) is `[EXPECTED]`.
+  - Malformed model output is `[LLM_ERROR]`, which forces another validator round.
+- **Claimants can't steer the evidence.**
+  - There are no claimant URLs.
+  - The statement is quoted as data, and the tests include a prompt-injection attempt that validators rejected.
+  - A hard gate rejects wallets below the round's minimums before any model is asked.
+- **Money is safe by construction.**
+  - Nothing pays out before decisions close.
+  - Bonds of unjudged appeals come back.
+  - When claims end, the project closes the round and takes back only what nobody can claim.
+  - Every write carries Consensus v0.6 fees and counts as done only when it is `ACCEPTED`/`FINALIZED` **and** `FINISHED_WITH_RETURN`.
 
-## Consensus design
+## Proof it works
 
-- **Validator rule: comparative, never leader-only.** The validator reruns the same fetch → extract → judge pipeline and compares:
-  - `approved` must match exactly;
-  - `tier` must match exactly;
-  - `reasons` are not compared (free text).
-- **Normalization before comparison:** dates are bucketed to the day, counts to thresholds that appear in the criteria ("at least 3 months" → a boolean), and addresses are lower-cased.
-- **Error classes:**
-  - `[EXPECTED]`: the window is closed, there is a duplicate appeal, the bond is wrong, or the criterion is unknown;
-  - `[EXTERNAL]`: an evidence URL returns 4xx. This is deterministic, so the appeal is rejected with the reason "evidence unavailable";
-  - `[TRANSIENT]`: 5xx or a timeout. Validators agree to retry later rather than reject;
-  - `[LLM_ERROR]`: malformed model output. Validators always disagree, which forces leader rotation.
-- **Anti-gaming:** the criteria are frozen before the first appeal, so neither side can move the goalposts. Evidence URLs must come from an allow-list of domains set per round, so a claimant cannot point validators at a page they wrote themselves. The filing bond prices out spam.
+| What | Where | Result |
+|---|---|---|
+| Live app (v3) | [moltaphet.github.io/Recount](https://moltaphet.github.io/Recount/) on GenLayer Studio (studio-dev), contract `0x4d6bf825Bc7C07fcf6Be1fb252f2913d797bB1Fd` | open rounds, file, decide, seal, claim, close |
+| Testnet Bradbury (v2) | chain 4221, contract `0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E` | 5 of 5 transactions accepted ([deployments/bradbury.json](deployments/bradbury.json)) |
+| Direct tests | `tests/direct` (genlayer-test 0.30, GenVM v0.4 runner) | 64 passed |
+| Integration, real consensus | `tests/integration` on Studio | 3 passed: two chains with two providers each, plus Snapshot, and a prompt-injection attempt rejected |
+| GEN payouts end to end | `scripts/payout_e2e.py` | deposits, unjudged-bond refund and claim match balances to the wei; `close_round` verified on v2 |
+| Measured fees | [frontend/fee-profile.json](frontend/fee-profile.json) | every write profiled on Studio with real consensus (measured on v2) |
 
-## Contract sketch
-
-```python
-# v0.4.0
-# { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
-
-import genlayer as gl
-from genlayer.types import *
-from genlayer.storage import DynArray, TreeMap
-
-class Recount(gl.contract.Contract):
-    rounds: TreeMap[u256, Round]           # criteria, tiers (JSON), reserve, window, bond, allowed domains
-    appeals: TreeMap[u256, Appeal]         # claimant, round, criterion, evidence (JSON), status, verdict
-    open_appeal_of: TreeMap[str, u256]     # f"{round}:{address}" -> appeal id
-    next_round_id: u256
-    next_appeal_id: u256
-
-    @gl.public.write.payable
-    def open_round(self, criteria: str, tiers_json: str, window_end: str,
-                   filing_bond: u256, allowed_domains_json: str) -> u256: ...
-
-    @gl.public.write.payable
-    def file_appeal(self, round_id: u256, criterion_id: str,
-                    evidence_json: str, statement: str) -> u256: ...
-
-    @gl.public.write
-    def adjudicate(self, appeal_id: u256) -> None: ...   # gl.vm.run_nondet(leader_fn, validator_fn)
-
-    @gl.public.write
-    def close_round(self, round_id: u256) -> None: ...
-
-    @gl.public.view
-    def get_appeal(self, appeal_id: u256) -> dict: ...
-```
-
-## MVP scope
-
-- One project per round, three tiers, up to five evidence URLs per appeal.
-- A Studio demo with mock evidence pages hosted in this repo (GitHub raw), so that integration tests are reproducible.
-- Direct-mode tests:
-  - criteria freezing, bond handling, duplicate appeals, payout maths;
-  - validator replay with conflicting evidence (`direct_vm.run_validator()`).
-- A minimal frontend (genlayer-js): file an appeal and see the verdict.
-
-## Stretch
-
-- Batch adjudication for rounds with many appeals.
-- Allocation paid in an ERC-20 on an EVM chain instead of GEN (message to a bridge or EVM proxy).
-- A public "fairness report" per round: approval rate by criterion.
-
-## Open questions
-
-- Should claimants be able to amend their evidence after a rejection, or must they file a fresh appeal (with a new bond)?
-- How should we handle criteria that need private data, such as KYC? Probably out of scope: Recount should only accept criteria that can be checked with public evidence.
-
----
-
-## Build baseline (applies to every project in this series)
-
-- **Contract header (GenVM v0.4):**
-  ```python
-  # v0.4.0
-  # { "Depends": "py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0" }
-  ```
-- **API:** `import genlayer as gl`, `gl.contract.Contract`, and `from genlayer.storage import DynArray, TreeMap`.
-  - Storage dataclasses use `@gl.storage.allow`.
-  - Value is sent with `gl.chain.Account(addr).emit_transfer(v)`.
-  - Methods that receive value use `@gl.public.write.payable`.
-  - `__receive__` does not exist on v0.4.
-- **Tooling:** genlayer CLI 0.40.x, genlayer-js 2.x, genlayer-py 0.19.x, genlayer-test 0.30.x, genvm-linter ≥ 0.11.1 (`pip install -U --pre`).
-- **Fees:** every deploy and write carries fees. Estimate them first (`estimateTransactionFees` / `estimate_transaction_fees` / `genlayer estimate-fees`); otherwise the transaction fails with `FeesDistributionMissing`. Commit a `fee-profile.json` generated with `gltest --fee-profile`.
-- **Success check:** a transaction succeeded only if its status is `ACCEPTED` or `FINALIZED` **and** its execution result is `FINISHED_WITH_RETURN`.
-- **Workflow:**
-  1. architecture note;
-  2. `genvm-lint check`;
-  3. direct tests;
-  4. a free dry-run on the target network (`gen_getContractSchemaForCode` on Studio);
-  5. integration tests;
-  6. deploy.
-
----
-
-## Frontend
-
-`frontend/` holds a Vite + React app built with genlayer-js 2.0.0 and three.js (react-three-fiber).
-
-The hero is a 3D airdrop (a parachute carrying a supply crate) that follows your case:
-- your wallet's coin drifts with the other excluded wallets below the parachute;
-- when you file, it rises to the crate;
-- while consensus runs, five validator lenses converge and beam at the crate;
-- with the verdict, the coin settles on the crate and the straps turn green (eligible), or the coin turns red and falls (not eligible).
-
-Connect with MetaMask so validators recount your real Ethereum address. You can also try the flow with a temporary in-browser account: it has no history, so it is found not eligible.
+## Run it
 
 ```bash
-python scripts/deploy_demo.py      # deploys to studionet, opens a demo round, writes frontend/.env.local
+# contract tests (no network)
+GENVM_VERSION=v0.6.0-rc14 python -m pytest tests/direct
+
+# deploy a demo to Studio and point the frontend at it
+python scripts/deploy_demo.py studio-dev
 cd frontend && npm install && npm run dev
 ```
 
-How the frontend follows the Consensus v0.6 rules:
-- every write is priced with `estimateTransactionFeesForWrite` and sent with `fees`;
-- a case only moves forward when `isSuccessful(tx)` holds;
-- countdowns use the contract's `get_time()` (chain time), never the browser clock.
+Integration tests with real consensus (several minutes):
+
+```bash
+RECOUNT_EXCLUSION_URL='https://raw.githubusercontent.com/moltaphet/Recount/main/fixtures/exclusion.json?a={address}' \
+  gltest tests/integration -v -s --network studio_devnet --default-wait-interval 8000
+```
+
+The README media is recorded from the running app by [scripts/showcase](scripts/showcase/capture.mjs) with the installed Chrome: `gif` steps the 3D scene on a fixed clock, `pages` takes the screenshots, and `case` files a real appeal and waits for the validators.
+
+## Stack
+
+- **Contract:** [contracts/recount.py](contracts/recount.py), a GenLayer Intelligent Contract (Python) on the GenVM v0.4 runner. It uses `gl.vm.run_nondet` with a comparative validator, web fetches and an LLM judge.
+- **Frontend:** Vite + React with genlayer-js 2.0.0, three.js through react-three-fiber for the airdrop scene, and viem for Merkle proofs. It is deployed to GitHub Pages by Actions.
+- **Tooling:** genlayer-py 0.19, genlayer-test 0.30 and the GenLayer CLI 0.40, built against Studio v0.123 and Consensus v0.6 fees.
+
+## Docs
+
+- [docs/PITCH.md](docs/PITCH.md): the one-page pitch.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): lifecycle, state machine, consensus sequence, money flow and storage.
+- [docs/REVIEW.md](docs/REVIEW.md): the design review that reshaped the first sketch.
+- [docs/V3-DESIGN.md](docs/V3-DESIGN.md): measuring explorer rate limits, and the provider-stable evidence that followed.
+- [docs/ORIGINAL-SKETCH.md](docs/ORIGINAL-SKETCH.md): the idea as first written.

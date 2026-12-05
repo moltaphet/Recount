@@ -77,8 +77,8 @@ a { color: var(--stamp); }
 }
 .lede { margin-top: 1.25rem; font-size: var(--s1); line-height: 1.5; max-width: 36rem; color: var(--ink-2); text-wrap: pretty; }
 .hero-actions { margin-top: 1.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
-.hero-round { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; font-size: var(--s-1); color: var(--ink-2); }
-.hero-round strong { color: var(--ink); font-weight: 600; width: 100%; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 0.15rem 1rem; font-size: var(--s-1); color: var(--ink-2); }
+.hero-meta strong { color: var(--ink); font-weight: 600; width: 100%; }
 
 /* ---------------------------------------------------------------- buttons */
 .btn {
