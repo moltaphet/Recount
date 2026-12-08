@@ -21,12 +21,14 @@ project, winner, idle = (create_account() for _ in range(3))
 c = create_client(chain=studio_devnet, account=project)
 
 
-def retry(fn):
-    for i in range(8):
+def retry(fn, tries=80):
+    # Up to ~80 min: Studio's per-IP limit is 30/min and 500/h, and the hourly one
+    # can only be waited out (a run died on it on 2026-12-08 after an 8 min budget).
+    for i in range(tries):
         try:
             return fn()
         except Exception as e:
-            if i == 7 or not any(w in str(e) for w in ("Rate limit", "Internal error", "Connection", "timed out", "Max retries")):
+            if i == tries - 1 or not any(w in str(e) for w in ("Rate limit", "Internal error", "Connection", "timed out", "Max retries")):
                 raise
             time.sleep(60)
 

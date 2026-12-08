@@ -41,12 +41,14 @@ Projects don't refuse appeals out of malice. Reviewing thousands of claims by ha
 
 ### A real verdict
 
-Recorded from a live appeal on Studio: a fresh wallet with no Ethereum history asks for a recount. The round's minimums rejected it before any model was asked, and validators agreed on every fact. The card shows the project's exclusion reason, what validators found, and which explorer answered.
+Recorded from a live appeal on Studio, in the "Try it" round. A brand-new wallet appeals under a rule that accepts new wallets unless the project's exclusion record ties them to farming. Each validator fetched the wallet's history and the project's record, and their LLMs weighed the exclusion reason against the rule. They agreed: eligible for the welcome tier, with reasons. The card also names the explorer that answered.
+
+Try it yourself on the [live demo](https://moltaphet.github.io/Recount/) with a temporary account.
 
 <table>
 <tr>
-<td width="62%"><img src="docs/media/verdict-hero.jpg" alt="After the verdict: the crate's straps turn red and the validator beams fade"></td>
-<td width="38%"><img src="docs/media/verdict.jpg" alt="The verdict card: Recounted, not eligible, with reasons, the exclusion record and the facts"></td>
+<td width="62%"><img src="docs/media/verdict-hero.jpg" alt="After the verdict: your coin settles on the crate and the straps turn green"></td>
+<td width="38%"><img src="docs/media/verdict.jpg" alt="The verdict card: Recounted, eligible for the welcome tier, with the validators' reasons, the exclusion record and the facts"></td>
 </tr>
 </table>
 
@@ -97,6 +99,7 @@ GENVM_VERSION=v0.6.0-rc14 python -m pytest tests/direct
 
 # deploy a demo to Studio and point the frontend at it
 python scripts/deploy_demo.py studio-dev
+python scripts/open_demo_round.py      # adds the "Try it" round the AI must judge
 cd frontend && npm install && npm run dev
 ```
 

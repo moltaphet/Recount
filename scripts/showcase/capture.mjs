@@ -9,8 +9,10 @@
 //                                         # Studio, several minutes) and shoots the verdict
 //
 //   node capture.mjs status [roundId]     # what that case's account sees now
+//   node capture.mjs frame approved 1440x900 out.png   # one still of the scene, offline
 //
 // BASE overrides the app URL (default http://localhost:5173/).
+// STATEMENT overrides the appeal text for `case` (the default fits a new wallet).
 // KEYFRAMES=dir (gif only) also saves the last frame of each phase there.
 
 import fs from "node:fs";
@@ -88,6 +90,23 @@ async function gif() {
   await browser.close();
 }
 
+// One still of the scene, no network: `frame <phase> <WxH> <out.png>`. For checking
+// framing at a given window size (the app's own pages need Studio for data).
+async function frame(phase, size, out) {
+  const [width, height] = size.split("x").map(Number);
+  const browser = await launch();
+  const page = await browser.newPage();
+  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+  await page.goto(BASE + "#/capture", { waitUntil: "networkidle0" });
+  await page.waitForFunction(() => window.__scene && window.__setPhase, { timeout: 30000 });
+  await page.evaluate((p) => window.__setPhase(p), phase);
+  await sleep(50);
+  await page.evaluate(() => window.__scene.step(8)); // long enough for the camera to settle
+  await page.screenshot({ path: out });
+  log("wrote", out);
+  await browser.close();
+}
+
 // ---------------------------------------------------------------- pages
 
 async function pages() {
@@ -116,8 +135,12 @@ async function pages() {
 
 // ---------------------------------------------------------------- a live case
 
+// Buttons only: after filing, the notice "Appeal filed. Ask validators to decide when
+// you're ready." contains the next button's label, and clicking it does nothing.
 async function clickText(page, text) {
-  await page.locator(`::-p-text(${text})`).click();
+  // A button stays disabled while the page re-reads the round, which can take a while
+  // when Studio rate-limits (30 requests a minute per IP).
+  await page.locator(`button::-p-text(${text})`).setTimeout(5 * 60000).click();
 }
 
 // The temporary account lives in a browser profile kept next to this script
@@ -128,9 +151,12 @@ async function liveCase(roundId) {
   const browser = await launch(PROFILE);
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
+  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warn") log("console", m.type(), m.text().slice(0, 300)); });
+  page.on("requestfailed", (r) => log("request failed", r.url().slice(0, 80), r.failure()?.errorText));
   await page.goto(BASE + `#/round/${roundId}`, { waitUntil: "networkidle0" });
   await waitText(page, "What validators check");
 
+  const panel = () => page.$eval("#case", (e) => e.innerText.replace(/\s+/g, " ").slice(-300)).catch(() => "");
   const has = (text) => page.evaluate((t) => document.body.innerText.includes(t), text);
   if (await has("Try with a temporary account")) await clickText(page, "Try with a temporary account");
   await waitText(page, "Balance on");
@@ -143,7 +169,8 @@ async function liveCase(roundId) {
 
   if (await has("Your explanation")) {
     await page.locator("#case textarea").fill(
-      "I used Ethereum before the snapshot and was excluded as a sybil. I'm a single person with one wallet.",
+      process.env.STATEMENT ??
+        "This is a new wallet. I was excluded only because it has no history; I'm one person and not part of any farming cluster.",
     );
     await clickText(page, "File appeal");
     await waitText(page, "Ask validators to decide", 600000);
@@ -151,12 +178,17 @@ async function liveCase(roundId) {
   }
   if (await has("Ask validators to decide")) {
     await clickText(page, "Ask validators to decide");
-    await sleep(20000); // validators converge on the crate
+    for (let i = 0; i < 4; i++) { await sleep(5000); log("panel:", await panel()); }
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot(page, "judging.jpg");
   }
 
-  await page.waitForSelector(".verdict, #case .error", { timeout: 15 * 60000 });
+  try {
+    await page.waitForSelector(".verdict, #case .error", { timeout: 15 * 60000 });
+  } catch (e) {
+    log("timed out; case panel says:", await panel());
+    throw e;
+  }
   const failed = await page.$eval("#case .error", (e) => e.innerText).catch(() => null);
   if (failed) {
     log("no verdict:", failed);
@@ -193,4 +225,5 @@ if (cmd === "gif") await gif();
 else if (cmd === "pages") await pages();
 else if (cmd === "case") await liveCase(Number(arg ?? 2));
 else if (cmd === "status") await status(Number(arg ?? 2));
+else if (cmd === "frame") await frame(arg, process.argv[4] ?? "1440x900", process.argv[5] ?? "frame.png");
 else { console.error("usage: node capture.mjs gif | pages | case [roundId] | status [roundId]"); process.exit(1); }

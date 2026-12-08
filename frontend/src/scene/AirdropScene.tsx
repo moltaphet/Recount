@@ -328,7 +328,9 @@ function Rig({ phase }: { phase: ScenePhase }) {
     if (fog) { fog.near = 8 * back; fog.far = 16 * back; }
     // Wide screens: the copy sits left, so frame the airdrop right of centre.
     const shiftX = wide ? (close ? -1.85 : verdict ? -2.15 : -2.35) : 0;
-    const lookY = portrait ? -2.1 : close ? 0.6 : wide ? 0.8 : 1.25;
+    // After a verdict the camera moves in and an approved crate lifts: look a little higher
+    // so the canopy stays below the header.
+    const lookY = portrait ? -2.1 : close ? 0.6 : wide ? (verdict ? 1.15 : 0.8) : 1.25;
     look.lerp(goal.set(shiftX, lookY, 0), 0.03);
     state.camera.lookAt(look);
   });

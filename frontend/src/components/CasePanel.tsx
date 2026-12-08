@@ -86,7 +86,7 @@ export default function CasePanel({ round, now, wallet, balance, appeal, payout,
             </button>
             <button className="btn" onClick={() => connect("temporary")}>Try with a temporary account</button>
           </div>
-          {!hasInjectedWallet() && <p className="hint">No browser wallet detected. A temporary account works for trying the flow; it has no on-chain history, so it will be found not eligible.</p>}
+          {!hasInjectedWallet() && <p className="hint">No browser wallet detected. A temporary account works for trying the flow. It has no on-chain history, so validators judge it as a brand-new wallet: it can only qualify under a rule that accepts one.</p>}
         </div>
       )}
 

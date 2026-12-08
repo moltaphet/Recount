@@ -156,3 +156,9 @@ Not yet done: the fee profile was measured on v2 (one provider, no fallback); a 
 - Integration on studio-dev with real consensus (`gltest tests/integration --network studio_devnet`): 3 passed in 49 min, including adjudication over two chains with two providers each and the `providers` record.
 - Browser: round pages list providers in order, a verdict shows which host answered, a round opened from the form carries `explorer_apis`, and a Studio rate limit shows a plain message. The live site has no console errors.
 - Payout e2e (`scripts/payout_e2e.py`): deposits, withdraw_unjudged and claim PASS with exact balances. `close_round` was not sent: studio-dev dropped TLS connections (`SSLEOFError`) during the send. The v3 change does not touch `close_round` or GEN transfers, and that path passed on v2.
+
+## 10. Independent providers per chain (2026-12-08)
+
+- Routescan's free API serves Ethereum (`evm/1`) only. For Optimism, Arbitrum, Polygon and zkSync it answers `chain not supported`. Etherscan and OKLink need API keys, which a contract cannot keep secret.
+- So Ethereum is the only preset chain with two independent providers. Optimism's two hosts (explorer.optimism.io, optimism.blockscout.com) answered 429 at the same moment in live rounds, which fits one shared backend. Appeal #1 of the demo's round 1 stayed undecided for days for that reason; a later retry (scripts/decide_appeals.py) got an answer from explorer.optimism.io.
+- The "Try it" demo round therefore uses Ethereum only, with both providers. Its first live case was answered by the second provider (api.routescan.io).
