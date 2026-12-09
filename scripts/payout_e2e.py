@@ -46,9 +46,23 @@ def balance():
     return int(retry(lambda: c.w3.eth.get_balance(c.w3.to_checksum_address(addr))))
 
 
-def send(who, fn, args, value=0, pays=False):
-    f = retry(lambda: transfer_fees(c, who.address)) if pays else generic()
-    tx = c.write_contract(account=who, address=addr, function_name=fn, args=args, value=value, fees=f)
+def send(who, fn, args, value=0, pays=False, landed=None):
+    """landed: optional check that the call already took effect. A dropped connection
+    during write_contract (studio-dev did this twice on close_round) may or may not have
+    sent the transaction, so it is resent only when landed() says it did not."""
+    for attempt in range(5):
+        f = retry(lambda: transfer_fees(c, who.address)) if pays else generic()
+        try:
+            tx = c.write_contract(account=who, address=addr, function_name=fn, args=args, value=value, fees=f)
+            break
+        except Exception as e:
+            if landed is None or "Connection" not in str(e) or attempt == 4:
+                raise
+            print(fn, "send dropped, checking chain:", e, flush=True)
+            time.sleep(90)
+            if retry(landed):
+                print(fn, "had landed", flush=True)
+                return None
     r = retry(lambda: c.wait_for_transaction_receipt(transaction_hash=tx, wait_until="finalized", interval=10000, retries=120))
     print(fn, tx, "OK" if is_successful(r) else "FAILED", flush=True)
     return r
@@ -104,7 +118,7 @@ if a["status"] == "APPROVED":
     expect("claim", RESERVE - AWARD)
     print("winner appeal", view("get_appeal", 1)["status"], view("get_appeal", 1)["payout"], flush=True)
 until(ends + 4500)
-send(project, "close_round", [1], pays=True)
+send(project, "close_round", [1], pays=True, landed=lambda: view("get_round", 1)["closed"])
 expect("close_round", 0)
 r = view("get_round", 1)
 print("round", {k: r[k] for k in ("reserve", "paid_out", "swept", "bonds_held", "closed")}, flush=True)

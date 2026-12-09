@@ -155,7 +155,8 @@ Not yet done: the fee profile was measured on v2 (one provider, no fallback); a 
 - Direct tests: 64 passed.
 - Integration on studio-dev with real consensus (`gltest tests/integration --network studio_devnet`): 3 passed in 49 min, including adjudication over two chains with two providers each and the `providers` record.
 - Browser: round pages list providers in order, a verdict shows which host answered, a round opened from the form carries `explorer_apis`, and a Studio rate limit shows a plain message. The live site has no console errors.
-- Payout e2e (`scripts/payout_e2e.py`): deposits, withdraw_unjudged and claim PASS with exact balances. `close_round` was not sent: studio-dev dropped TLS connections (`SSLEOFError`) during the send. The v3 change does not touch `close_round` or GEN transfers, and that path passed on v2.
+- Payout e2e (`scripts/payout_e2e.py`): deposits, an APPROVED verdict from real consensus, withdraw_unjudged and claim PASS with exact balances (two runs). In both, studio-dev dropped the connection during the `close_round` send (`SSLEOFError`, then `RemoteDisconnected`), so it was never sent. `send` now checks the chain after a dropped send and resends only if the call did not land.
+- close_round e2e (`scripts/close_round_e2e.py`, contract `0x975dBD9D8e4792CF66ad8eFD5A124513281625E2`): a payout round with no appeals, closed after claims ended. PASS: `closed` true, `swept` equals the 0.2 GEN reserve, the contract balance is 0 and the reserve returned to the project.
 
 ## 10. Independent providers per chain (2026-12-08)
 

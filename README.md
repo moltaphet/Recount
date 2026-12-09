@@ -88,7 +88,7 @@ The rules are written in natural language ("active in 3 different months", "fund
 | Testnet Bradbury (v2) | chain 4221, contract `0x76DF8D627AbEEe30bdA9EA40cA2Dbde6FaD2F11E` | 5 of 5 transactions accepted ([deployments/bradbury.json](deployments/bradbury.json)) |
 | Direct tests | `tests/direct` (genlayer-test 0.30, GenVM v0.4 runner) | 64 passed |
 | Integration, real consensus | `tests/integration` on Studio | 3 passed: two chains with two providers each, plus Snapshot, and a prompt-injection attempt rejected |
-| GEN payouts end to end | `scripts/payout_e2e.py` | deposits, unjudged-bond refund and claim match balances to the wei; `close_round` verified on v2 |
+| GEN payouts end to end | `scripts/payout_e2e.py`, `scripts/close_round_e2e.py` | deposits, unjudged-bond refund, claim and `close_round` match balances to the wei on v3 |
 | Measured fees | [frontend/fee-profile.json](frontend/fee-profile.json) | every write profiled on Studio with real consensus (measured on v2) |
 
 ## Run it
